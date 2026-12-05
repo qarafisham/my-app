@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3f6fc">
+<title>Personal Budget Tracker</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f3f6fc;
+    --surface: #ffffff;
+    --line: #dde4f0;
+    --text: #14213d;
+    --muted: #5b6886;
+    --accent: #2563eb;
+    --accent-dark: #1d4fc4;
+    --income: #0b8f60;
+    --expense: #d3314b;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.45;
+  }
+  .app {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: calc(16px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px))
+             calc(40px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
+  }
+  h1 { font-size: 1.35rem; margin: 0 0 14px; }
+  h2 { font-size: 1.05rem; margin: 0 0 12px; }
+
+  /* Summary cards */
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px;
+    box-shadow: 0 1px 3px rgba(20, 33, 61, .06);
+    min-width: 0;
+  }
+  .card .label { color: var(--muted); font-size: .85rem; }
+  .card .value { font-size: 1.2rem; font-weight: 700; margin-top: 2px; overflow-wrap: anywhere; }
+  .card.balance { grid-column: 1 / -1; background: var(--accent); border-color: var(--accent); padding: 18px 16px; }
+  .card.balance .label { color: rgba(255, 255, 255, .85); }
+  .card.balance .value { color: #fff; font-size: 2.1rem; }
+  .income .value { color: var(--income); }
+  .expense .value { color: var(--expense); }
+
+  /* Form */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 3px rgba(20, 33, 61, .06);
+  }
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .field.full { grid-column: 1 / -1; }
+  label { font-size: .85rem; color: var(--muted); font-weight: 500; }
+  input, select {
+    font: inherit;
+    font-size: 16px; /* stops iPhones zooming in on focus */
+    color: var(--text);
+    background: #f8faff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 0 12px;
+    min-height: 48px;
+    width: 100%;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, .4);
+    outline-offset: 1px;
+    border-color: var(--accent);
+  }
+  button {
+    font: inherit;
+    cursor: pointer;
+    border: 0;
+    border-radius: 12px;
+    font-weight: 600;
+    touch-action: manipulation;
+  }
+  .add-btn { grid-column: 1 / -1; background: var(--accent); color: #fff; min-height: 52px; font-size: 1.05rem; }
+  .add-btn:hover { background: var(--accent-dark); }
+  .add-btn:active { transform: scale(.99); }
+  .error { grid-column: 1 / -1; color: var(--expense); font-size: .9rem; margin: 0; }
+  .error:empty { display: none; }
+
+  /* Transaction list */
+  .list-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .list-head h2 { margin: 0; }
+  .clear-btn {
+    background: transparent;
+    color: var(--expense);
+    border: 1px solid var(--expense);
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: .9rem;
+  }
+  .clear-btn:hover { background: rgba(211, 49, 75, .08); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li {
+    display: grid;
+    grid-template-columns: 4px 1fr auto;
+    grid-template-areas: "bar info amt" "bar info del";
+    column-gap: 12px;
+    row-gap: 6px;
+    align-items: center;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+  li:first-child { border-top: 0; }
+  .bar { grid-area: bar; align-self: stretch; border-radius: 4px; }
+  li.income-item .bar { background: var(--income); }
+  li.expense-item .bar { background: var(--expense); }
+  .info { grid-area: info; min-width: 0; }
+  .desc { font-weight: 600; overflow-wrap: anywhere; }
+  .meta { color: var(--muted); font-size: .85rem; }
+  .amt { grid-area: amt; justify-self: end; font-weight: 700; white-space: nowrap; }
+  .income-item .amt { color: var(--income); }
+  .expense-item .amt { color: var(--expense); }
+  .del-btn {
+    grid-area: del;
+    justify-self: end;
+    background: #eef2fa;
+    color: var(--muted);
+    min-height: 40px;
+    min-width: 72px;
+    padding: 0 12px;
+    font-size: .9rem;
+  }
+  .del-btn:hover { background: #fde8ec; color: var(--expense); }
+  .empty { color: var(--muted); text-align: center; padding: 18px 0 6px; margin: 0; }
+
+  /* Wider screens: one row per transaction */
+  @media (min-width: 520px) {
+    h1 { font-size: 1.6rem; }
+    .app { padding-top: 28px; }
+    .card .value { font-size: 1.4rem; }
+    .card.balance .value { font-size: 2.4rem; }
+    li {
+      grid-template-columns: 4px 1fr auto auto;
+      grid-template-areas: "bar info amt del";
+      align-items: center;
+    }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <h1>Personal Budget Tracker</h1>
+
+  <section class="cards" aria-label="Summary">
+    <div class="card balance">
+      <div class="label">Remaining balance</div>
+      <div class="value" id="balance">RM 0.00</div>
+    </div>
+    <div class="card income">
+      <div class="label">Total income</div>
+      <div class="value" id="income">RM 0.00</div>
+    </div>
+    <div class="card expense">
+      <div class="label">Total expenses</div>
+      <div class="value" id="expenses">RM 0.00</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Add a transaction</h2>
+    <form id="form" novalidate>
+      <div class="field full">
+        <label for="description">Description</label>
+        <input id="description" type="text" placeholder="e.g. Groceries" maxlength="60" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="amount">Amount</label>
+        <input id="amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00">
+      </div>
+      <div class="field">
+        <label for="type">Type</label>
+        <select id="type">
+          <option value="income">Income</option>
+          <option value="expense" selected>Expense</option>
+        </select>
+      </div>
+      <div class="field full">
+        <label for="category">Category</label>
+        <select id="category">
+          <option>Food</option>
+          <option>Transport</option>
+          <option>Bills</option>
+          <option>Shopping</option>
+          <option>Salary</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <p class="error" id="error" role="alert"></p>
+      <button type="submit" class="add-btn">Add transaction</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="list-head">
+      <h2>Transactions</h2>
+      <button type="button" class="clear-btn" id="clear">Clear all</button>
+    </div>
+    <ul id="list"></ul>
+    <p class="empty" id="empty">No transactions yet. Add your first one above.</p>
+  </section>
+</main>
+
+<script>
+  // Change this to use another currency, e.g. "$", "£", "€"
+  const CURRENCY = "RM";
+  const STORAGE_KEY = "budget-tracker-transactions";
+
+  let transactions = load();
+  let clearArmed = false;
+  let clearTimer = null;
+
+  const $ = (id) => document.getElementById(id);
+  const form = $("form");
+  const list = $("list");
+
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      return Array.isArray(saved) ? saved : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+    } catch (e) {
+      // Storage may be blocked (e.g. private mode); the app still works for this visit.
+    }
+  }
+
+  function money(n) {
+    const sign = n < 0 ? "-" : "";
+    return sign + CURRENCY + " " + Math.abs(n).toLocaleString(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function render() {
+    const income = transactions.filter(t => t.type === "income").reduce((s, t) => s + t.amount, 0);
+    const expenses = transactions.filter(t => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+
+    $("income").textContent = money(income);
+    $("expenses").textContent = money(expenses);
+    $("balance").textContent = money(income - expenses);
+
+    list.innerHTML = "";
+    // Newest first
+    [...transactions].reverse().forEach(t => {
+      const li = document.createElement("li");
+      li.className = t.type + "-item";
+
+      const bar = document.createElement("div");
+      bar.className = "bar";
+
+      const info = document.createElement("div");
+      info.className = "info";
+      const desc = document.createElement("div");
+      desc.className = "desc";
+      desc.textContent = t.description;
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      meta.textContent = t.category + " \u2022 " + new Date(t.id).toLocaleDateString();
+      info.append(desc, meta);
+
+      const amt = document.createElement("div");
+      amt.className = "amt";
+      amt.textContent = (t.type === "income" ? "+" : "-") + money(t.amount);
+
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "del-btn";
+      del.textContent = "Delete";
+      del.setAttribute("aria-label", "Delete " + t.description);
+      del.addEventListener("click", () => removeTransaction(t.id));
+
+      li.append(bar, info, amt, del);
+      list.appendChild(li);
+    });
+
+    $("empty").style.display = transactions.length ? "none" : "block";
+    $("clear").disabled = !transactions.length;
+    $("clear").style.opacity = transactions.length ? "1" : ".4";
+  }
+
+  function removeTransaction(id) {
+    transactions = transactions.filter(t => t.id !== id);
+    save();
+    render();
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const description = $("description").value.trim();
+    const amount = parseFloat($("amount").value);
+    const error = $("error");
+
+    if (!description) {
+      error.textContent = "Enter a description.";
+      $("description").focus();
+      return;
+    }
+    if (!(amount > 0)) {
+      error.textContent = "Enter an amount greater than 0.";
+      $("amount").focus();
+      return;
+    }
+    error.textContent = "";
+
+    transactions.push({
+      id: Date.now(),
+      description,
+      amount: Math.round(amount * 100) / 100,
+      type: $("type").value,
+      category: $("category").value
+    });
+    save();
+    render();
+
+    $("description").value = "";
+    $("amount").value = "";
+    $("description").focus();
+  });
+
+  // Clear all: first click arms the button, second click confirms.
+  $("clear").addEventListener("click", () => {
+    const btn = $("clear");
+    if (!clearArmed) {
+      clearArmed = true;
+      btn.textContent = "Click again to confirm";
+      clearTimer = setTimeout(resetClear, 4000);
+      return;
+    }
+    clearTimeout(clearTimer);
+    transactions = [];
+    save();
+    resetClear();
+    render();
+  });
+
+  function resetClear() {
+    clearArmed = false;
+    $("clear").textContent = "Clear all";
+  }
+
+  render();
+</script>
+</body>
+</html>
